@@ -7,10 +7,9 @@ DEFAULT_ACLED_URI = "s3a://dsan6000-data/acled_events.parquet"
 OUT_BUCKET = "dsan-6000-jenimu-final-bucket"
 
 
-def get_spark(app_name: str, master: str, shuffle_partitions: int = 32):
+def get_spark(app_name: str, master: str | None = None, shuffle_partitions: int = 32):
     b = (
         SparkSession.builder.appName(app_name)
-        .master(master)
         .config(
             "spark.jars.packages",
             "org.apache.hadoop:hadoop-aws:3.3.4,com.amazonaws:aws-java-sdk-bundle:1.12.262",
@@ -19,6 +18,10 @@ def get_spark(app_name: str, master: str, shuffle_partitions: int = 32):
         .config("spark.sql.shuffle.partitions", str(shuffle_partitions))
         .config("spark.hadoop.fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem")
     )
+    # Only override the master when asked; otherwise spark-submit's --master applies
+    # (local[*] when the script is run with plain python).
+    if master:
+        b = b.master(master)
     if os.environ.get("AWS_ACCESS_KEY_ID"):
         provider = (
             "org.apache.hadoop.fs.s3a.TemporaryAWSCredentialsProvider"
@@ -44,13 +47,15 @@ def get_spark(app_name: str, master: str, shuffle_partitions: int = 32):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--acled-uri", default=DEFAULT_ACLED_URI)
-    p.add_argument("--master", default="local[2]")
+    p.add_argument("--master", default=None, help="Override spark-submit's --master (e.g. spark://host:7077)")
+    p.add_argument("--shuffle-partitions", type=int, default=32)
     p.add_argument("--country", default="", help="Leave blank for full global ACLED dataset, or e.g. 'Myanmar'")
     p.add_argument("--pause-ui", action="store_true")
     args = p.parse_args()
 
     t0 = time.time()
-    spark = get_spark("Job1-ACLED-Profile", args.master)
+    spark = get_spark("Job1-ACLED-Profile", args.master, args.shuffle_partitions)
+    master = spark.sparkContext.master
 
     df = spark.read.parquet(args.acled_uri)
     if args.country:
@@ -78,7 +83,7 @@ def main():
     by_precision.write.mode("overwrite").parquet(f"{out_base}/by_precision/")
 
     elapsed = time.time() - t0
-    print(f"[JOB 1] master={args.master} | scope={tag} | rows={total_rows:,} | wall_time={elapsed:.2f}s", flush=True)
+    print(f"[JOB 1] master={master} | scope={tag} | rows={total_rows:,} | wall_time={elapsed:.2f}s", flush=True)
     by_year_type.show(15, truncate=False)
     by_precision.show(10, truncate=False)
 

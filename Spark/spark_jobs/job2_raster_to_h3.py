@@ -66,10 +66,9 @@ def tile_to_h3_cells(args):
     return [(source, iso3, int(year), cell, pop) for cell, pop in out.items()]
 
 
-def get_spark(app_name: str, master: str, shuffle_partitions: int = 32):
+def get_spark(app_name: str, master: str | None = None, shuffle_partitions: int = 32):
     b = (
         SparkSession.builder.appName(app_name)
-        .master(master)
         .config(
             "spark.jars.packages",
             "org.apache.hadoop:hadoop-aws:3.3.4,com.amazonaws:aws-java-sdk-bundle:1.12.262",
@@ -78,6 +77,10 @@ def get_spark(app_name: str, master: str, shuffle_partitions: int = 32):
         .config("spark.sql.shuffle.partitions", str(shuffle_partitions))
         .config("spark.hadoop.fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem")
     )
+    # Only override the master when asked; otherwise spark-submit's --master applies
+    # (local[*] when the script is run with plain python).
+    if master:
+        b = b.master(master)
     if os.environ.get("AWS_ACCESS_KEY_ID"):
         provider = (
             "org.apache.hadoop.fs.s3a.TemporaryAWSCredentialsProvider"
@@ -107,14 +110,16 @@ def main():
     p.add_argument("--years", nargs="+", type=int, default=None)
     p.add_argument("--res", type=int, default=9)
     p.add_argument("--tile-size", type=int, default=2048)
-    p.add_argument("--master", default="local[2]")
+    p.add_argument("--master", default=None, help="Override spark-submit's --master (e.g. spark://host:7077)")
+    p.add_argument("--shuffle-partitions", type=int, default=32)
     p.add_argument("--pause-ui", action="store_true")
     args = p.parse_args()
 
     years = args.years or ([2020, 2025] if args.source == "ghs" else [2020, 2021, 2022, 2023, 2024, 2025])
 
     t0 = time.time()
-    spark = get_spark(f"Job2-{args.source}-to-H3", args.master)
+    spark = get_spark(f"Job2-{args.source}-to-H3", args.master, args.shuffle_partitions)
+    master = spark.sparkContext.master
 
     tiles = []
     for iso3 in args.countries:
@@ -127,7 +132,7 @@ def main():
                 for c in range(0, w_tot, args.tile_size):
                     tiles.append((key, args.source, iso3, yr, c, r, min(args.tile_size, w_tot - c), min(args.tile_size, h_tot - r), args.res))
 
-    print(f"[JOB 2] source={args.source} | years={years} | tiles={len(tiles)} | master={args.master}", flush=True)
+    print(f"[JOB 2] source={args.source} | years={years} | tiles={len(tiles)} | master={master}", flush=True)
     df_h3 = (
         spark.sparkContext.parallelize(tiles, numSlices=len(tiles))
         .flatMap(tile_to_h3_cells)
@@ -140,7 +145,7 @@ def main():
     df_h3.write.mode("overwrite").partitionBy("iso3", "year").parquet(out_uri)
 
     elapsed = time.time() - t0
-    print(f"[JOB 2] Finished in {elapsed:.2f}s -> {out_uri}", flush=True)
+    print(f"[JOB 2] source={args.source} | master={master} | wall_time={elapsed:.2f}s -> {out_uri}", flush=True)
 
     spark.read.parquet(out_uri).groupBy("iso3", "year").agg(
         F.count("cell").alias("h3_cells"),

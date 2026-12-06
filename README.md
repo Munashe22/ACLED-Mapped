@@ -75,13 +75,14 @@ instructions for obtaining data directly from the original providers.
 6. Convert population rasters to H3 cell sums for WorldPop and GHS
    (`Spark/spark_jobs/job2_raster_to_h3.py`, default resolution 9).
 7. Estimate exposure for 1/2/5 km buffers at precision thresholds 2 and 3
-   (`Spark/spark_jobs/job3_exposure.py`). Buffer footprints are approximated
-   with H3 ring steps 3/7/17 at resolution 9.
+   (`Spark/spark_jobs/job3_exposure.py`). Each buffer covers the H3 cells whose
+   centers lie within the radius of the event.
 8. Compare WorldPop and GHS results and prepare the map/report deliverables
    (in progress).
 
-The Spark jobs use PySpark with `hadoop-aws` for S3 access. They default to
-`local[2]` and accept `--master` for cluster execution.
+The Spark jobs use PySpark with `hadoop-aws` for S3 access. They take the
+master from `spark-submit --master`; see
+[`Spark/spark_jobs/README.md`](Spark/spark_jobs/README.md) for cluster commands.
 
 ## Running the pipeline
 
@@ -134,15 +135,16 @@ Still planned:
 
 The DUG grids use `ESRI:54009` while the WorldPop grids use `EPSG:4326`;
 `eda_worldpop_urban_rural.py` aligns them with nearest-neighbor reprojection.
-Exposure buffers currently use H3 ring approximations rather than true projected
-circle geometries, so radii should be interpreted as approximate. The exposure
+A cell counts as exposed when its center lies within the buffer radius
+(great-circle distance from the event), so buffer edges are accurate to about
+half an H3 cell (roughly 0.2 km at resolution 9). The exposure
 job also carries next-year population for WorldPop to estimate one-year change
 within exposed cells; GHS uses 2020/2025 epochs instead.
 
 ## Project team
 
 - Nikhil Patla
-- Munshe Mhlanga
+- Munashe Mhlanga
 - Jeffrey Pinarchick
 
 ## Current status
