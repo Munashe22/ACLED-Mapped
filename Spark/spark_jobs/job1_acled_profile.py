@@ -10,10 +10,9 @@ OUT_BUCKET = "dsan-6000-jenimu-final-bucket"
 def get_spark(app_name: str, master: str | None = None, shuffle_partitions: int = 32):
     b = (
         SparkSession.builder.appName(app_name)
-        .config(
-            "spark.jars.packages",
-            "org.apache.hadoop:hadoop-aws:3.3.4,com.amazonaws:aws-java-sdk-bundle:1.12.262",
-        )
+        # hadoop-aws must match the Hadoop bundled with Spark (3.4.2 for Spark 4.1.2);
+        # it pulls in the AWS SDK v2 bundle it needs.
+        .config("spark.jars.packages", os.environ.get("HADOOP_AWS_PACKAGE", "org.apache.hadoop:hadoop-aws:3.4.2"))
         .config("spark.sql.adaptive.enabled", "true")
         .config("spark.sql.shuffle.partitions", str(shuffle_partitions))
         .config("spark.hadoop.fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem")
@@ -39,7 +38,7 @@ def get_spark(app_name: str, master: str | None = None, shuffle_partitions: int 
     else:
         b = b.config(
             "spark.hadoop.fs.s3a.aws.credentials.provider",
-            "com.amazonaws.auth.InstanceProfileCredentialsProvider",
+            "org.apache.hadoop.fs.s3a.auth.IAMInstanceCredentialsProvider",
         )
     return b.getOrCreate()
 

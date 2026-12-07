@@ -13,10 +13,12 @@ conflict events each year and how those estimates change with event-location
 precision, buffer radius, and population source. Expansion to the Sahel remains
 planned.
 
-> **Status:** WorldPop ingestion, demographic EDA, and three Spark jobs are
-> implemented. Generated data and results live in S3 or local working
-> directories and are intentionally not committed. The interactive map and
-> final written comparison are still in progress.
+> **Status:** Ingestion, EDA, the three Spark jobs, the exposure sensitivity
+> heatmap, and a local Streamlit dashboard are implemented. Exposure results
+> are being regenerated with corrected buffer distances, so figures produced
+> before commit `6d84adc` overstate exposure. Generated data and results live in
+> S3 or local working directories and are intentionally not committed. See
+> [Current status](#current-status).
 
 ## Research question
 
@@ -185,6 +187,32 @@ within exposed cells; GHS uses 2020/2025 epochs instead.
 
 ## Current status
 
-- Complete: WorldPop ingestion/EDA scripts and three Spark jobs.
-- In progress: WorldPop/GHS comparison, regional map filters, validation, and
-  scaling report.
+As of December 6, 2026:
+
+**Complete**
+
+- WorldPop discovery, ingestion, and EDA scripts (population totals, vulnerable
+  age cohorts, urban/rural split, spatial concentration).
+- Spark Jobs 1-3. Job 3 now uses true great-circle buffers; earlier runs used
+  a fixed number of H3 rings, which overstated buffer area by roughly 33-67%.
+- Exposure sensitivity heatmap (`Scripts/plot_exposure_sensitivity.py`) and
+  the local Streamlit dashboard (`Dashboard/app.py`), with tests in `Tests/`.
+
+**In progress**
+
+- Rerunning Job 3 for WorldPop and GHS-POP with the corrected buffers. The
+  exposure tables in S3, the sensitivity heatmap, and the dashboard's annual
+  headline still reflect the old buffers and will change.
+- Running all three jobs on a standalone Spark 4.1.2 cluster (1 master,
+  4 workers) and recording runtimes at 1, 2, and 4 workers for the scaling
+  report.
+- WorldPop vs GHS-POP comparison tables and one-year population change
+  (t to t+1) in exposed cells.
+
+**Planned**
+
+- Regional filters in the dashboard.
+- Validation against ACLED's published exposure figures.
+- Scaling report covering runtime, raster and region sizes, and
+  spatial-processing tradeoffs.
+- Expansion to the Sahel.

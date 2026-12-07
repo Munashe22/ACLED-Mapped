@@ -68,12 +68,15 @@ Pass the master, packages, and driver memory on the `spark-submit` command
 line. The driver JVM is already running when the script's own configuration is
 read, so `--driver-memory` only works there, and the in-script
 `spark.jars.packages` setting is only reliable when a job is launched with plain
-`python`. The `hadoop-aws` version must match the Hadoop version bundled with
-your Spark build (3.3.4 for Spark 3.4/3.5).
+`python`. The cluster runs Spark 4.1.2, which bundles Hadoop 3.4.2, so the jobs
+use `hadoop-aws:3.4.2` (it pulls in the AWS SDK v2 bundle itself). On a
+different Spark build, check `ls $SPARK_HOME/jars | grep hadoop-client` and set
+`HADOOP_AWS_PACKAGE` (and `--packages`) to the matching version. Spark 4 needs
+Java 17 or newer on every node.
 
 ```bash
 SUBMIT="spark-submit --master spark://<master-ip>:7077 --driver-memory 4g \
-  --packages org.apache.hadoop:hadoop-aws:3.3.4,com.amazonaws:aws-java-sdk-bundle:1.12.262"
+  --packages org.apache.hadoop:hadoop-aws:3.4.2"
 
 $SUBMIT Spark/spark_jobs/job1_acled_profile.py --country ""   # full global ACLED
 $SUBMIT Spark/spark_jobs/job1_acled_profile.py --country Myanmar
