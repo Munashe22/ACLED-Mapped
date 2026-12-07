@@ -1,0 +1,22 @@
+[project]
+name = "acled-mapped"
+version = "0.1.0"
+description = "Spatial analysis of civilian exposure to armed conflict"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "boto3",
+    "h3>=4,<5",
+    "matplotlib",
+    "numpy",
+    "pandas",
+    "pyarrow",
+    "pydeck>=0.9.3",
+    "pyproj",
+    "pyspark>=3.4,<4",
+    "rasterio",
+    "requests",
+    "streamlit>=1.65.0",
+]
+
+[tool.uv]
+package = false
