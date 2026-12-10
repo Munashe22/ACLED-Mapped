@@ -1,5 +1,6 @@
 import base64
 from io import BytesIO
+import os
 import boto3
 import matplotlib.pyplot as plt
 import numpy as np
@@ -102,7 +103,8 @@ def build_figure(df_pop: pd.DataFrame, df_dug: pd.DataFrame) -> str:
     cbar.set_label("Log10(People per cell)", fontsize=8.5)
 
     plt.tight_layout()
-    png_path = "mmr_worldpop_eda_dashboard.png"
+    os.makedirs("imgs", exist_ok=True)
+    png_path = "imgs/mmr_worldpop_eda_dashboard.png"
     fig.savefig(png_path, bbox_inches="tight")
 
     buf = BytesIO()
@@ -166,7 +168,7 @@ def main():
     if UPLOAD_TO_S3:
         s3 = boto3.client("s3")
         for local_file, ctype in [(png_path, "image/png"), (html_path, "text/html")]:
-            key = f"{S3_REPORT_PREFIX}/{local_file}"
+            key = f"{S3_REPORT_PREFIX}/{os.path.basename(local_file)}"
             s3.upload_file(local_file, BUCKET, key, ExtraArgs={"ContentType": ctype})
             print(f"Uploaded -> https://{BUCKET}.s3.amazonaws.com/{key}")
 

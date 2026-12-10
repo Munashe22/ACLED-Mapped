@@ -149,7 +149,7 @@ def main() -> None:
         description="Plot annual exposure-estimate sensitivity to buffer and location precision."
     )
     parser.add_argument("--input", default=DEFAULT_INPUT, help="Local or S3 CSV/Parquet input")
-    parser.add_argument("--output", type=Path, default=Path("exposure_sensitivity.png"))
+    parser.add_argument("--output", type=Path, default=Path("imgs/exposure_sensitivity.png"))
     parser.add_argument("--baseline-buffer", type=float, default=1.0, help="Reference buffer in km")
     parser.add_argument("--baseline-precision", type=int, default=2, help="Reference maximum geo precision")
     parser.add_argument("--metric", default="exposed_pop_t", help="Population estimate column to compare")

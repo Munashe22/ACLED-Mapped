@@ -141,7 +141,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("fixed_area_population_change.png"),
+        default=Path("imgs/fixed_area_population_change.png"),
         help="Output PNG path; a CSV summary is written beside it.",
     )
     parser.add_argument(

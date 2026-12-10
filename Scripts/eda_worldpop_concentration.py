@@ -1,4 +1,5 @@
 import io
+import os
 import boto3
 import matplotlib.pyplot as plt
 import numpy as np
@@ -58,7 +59,7 @@ def compute_gini_and_quantiles(valid_vals: np.ndarray):
 
 
 def upload_to_s3(local_path: str, content_type: str):
-    key = f"{S3_OUT_PREFIX}/{local_path}"
+    key = f"{S3_OUT_PREFIX}/{os.path.basename(local_path)}"
     s3.upload_file(local_path, BUCKET, key, ExtraArgs={"ContentType": content_type})
     print(f"  [S3] Uploaded -> s3://{BUCKET}/{key}", flush=True)
 
@@ -149,7 +150,8 @@ def main():
     ax2.legend(loc="upper right", fontsize=8.5, frameon=True)
 
     plt.tight_layout()
-    png_path = "mmr_concentration_and_change.png"
+    os.makedirs("imgs", exist_ok=True)
+    png_path = "imgs/mmr_concentration_and_change.png"
     fig.savefig(png_path, bbox_inches="tight")
     plt.close(fig)
 

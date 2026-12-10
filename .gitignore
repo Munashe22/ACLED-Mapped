@@ -35,9 +35,6 @@ results/
 figures/
 reports/generated/
 *.html
-*.png
-*.jpg
-*.jpeg
 
 # Spark and local logs
 *.log

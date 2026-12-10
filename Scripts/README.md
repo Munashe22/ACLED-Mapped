@@ -40,9 +40,9 @@ uv run python Scripts/plot_exposure_sensitivity.py
 By default, this compares `exposed_pop_t` against each year's 1 km,
 `max_geo_precision=2` estimate and reads the WorldPop output. `--input` accepts
 a local or S3 CSV/Parquet path; use `--baseline-buffer`, `--baseline-precision`,
-or `--metric` to change the comparison. The script saves a PNG and a CSV beside
-the selected `--output` path. Missing or zero baselines are reported as errors
-rather than producing misleading percentages.
+or `--metric` to change the comparison. Its PNG and CSV default to the `imgs/`
+folder; `--output` can select another location. Missing or zero baselines are
+reported as errors rather than producing misleading percentages.
 
 ## Configuration
 
