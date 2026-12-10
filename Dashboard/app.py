@@ -23,6 +23,9 @@ JOB3_PATH = f"{BUCKET}/derived/spark_runs/job3_exposure/source=worldpop/"
 POPULATION_PATH = f"{BUCKET}/derived/spark_runs/pop_h3_res9/source=worldpop/"
 YEARS = tuple(range(2020, 2026))
 RADII_KM = (1, 2, 5)
+MAX_GEO_PRECISION = 2
+MARKER_COLOR_LOW = (43, 109, 178)
+MARKER_COLOR_HIGH = (224, 89, 61)
 EVENT_COLUMNS = [
     "event_id_cnty",
     "event_date",
@@ -47,7 +50,7 @@ def get_s3_filesystem():
 
 
 @st.cache_data(show_spinner=False)
-def load_events(year: int, max_precision: int) -> pd.DataFrame:
+def load_events(year: int) -> pd.DataFrame:
     dataset = ds.dataset(
         ACLED_PATH,
         filesystem=get_s3_filesystem(),
@@ -57,7 +60,7 @@ def load_events(year: int, max_precision: int) -> pd.DataFrame:
         (ds.field("country") == "Myanmar")
         & (ds.field("fatalities") >= 1)
         & (ds.field("year") == year)
-        & (ds.field("geo_precision") <= max_precision)
+        & (ds.field("geo_precision") <= MAX_GEO_PRECISION)
     )
     events = dataset.to_table(columns=EVENT_COLUMNS, filter=filters).to_pandas()
     events = events.dropna(subset=["latitude", "longitude"]).copy()
@@ -83,7 +86,7 @@ def load_population(year: int) -> dict[str, float]:
 
 
 @st.cache_data(show_spinner="Loading the selected year's exposure estimate...")
-def load_annual_exposure(year: int, buffer_km: int, max_precision: int) -> dict:
+def load_annual_exposure(year: int, buffer_km: int) -> dict:
     dataset = ds.dataset(
         JOB3_PATH,
         filesystem=get_s3_filesystem(),
@@ -94,7 +97,7 @@ def load_annual_exposure(year: int, buffer_km: int, max_precision: int) -> dict:
         & (ds.field("iso3") == "MMR")
         & (ds.field("year") == year)
         & (ds.field("buffer_km") == buffer_km)
-        & (ds.field("max_geo_precision") == max_precision)
+        & (ds.field("max_geo_precision") == MAX_GEO_PRECISION)
     )
     rows = dataset.to_table(
         columns=["exposed_pop_t", "exposed_h3_cells"],
@@ -114,8 +117,8 @@ def load_annual_exposure(year: int, buffer_km: int, max_precision: int) -> dict:
 
 
 @st.cache_data(show_spinner="Estimating population around each event for map shading...")
-def load_event_map_data(year: int, max_precision: int, buffer_km: int) -> pd.DataFrame:
-    events = load_events(year, max_precision)
+def load_event_map_data(year: int, buffer_km: int) -> pd.DataFrame:
+    events = load_events(year)
     population_by_cell = load_population(year)
     events["local_exposed_population"] = estimate_event_populations(
         events,
@@ -126,8 +129,8 @@ def load_event_map_data(year: int, max_precision: int, buffer_km: int) -> pd.Dat
     scale = np.log1p(events["local_exposed_population"].to_numpy())
     scale = scale / np.log1p(max_value) if max_value > 0 else np.zeros(len(events))
 
-    low = np.array([43, 109, 178])
-    high = np.array([224, 89, 61])
+    low = np.array(MARKER_COLOR_LOW)
+    high = np.array(MARKER_COLOR_HIGH)
     colors = low + (high - low) * scale[:, None]
     events["marker_color"] = [
         [int(red), int(green), int(blue), 235]
@@ -167,21 +170,14 @@ def main() -> None:
             index=0,
             format_func=lambda value: f"{value} km",
         )
-        precision_label = st.selectbox(
-            "Location precision",
-            ("≤2 (more precise)", "≤3 (includes less precise)"),
-            index=0,
-            key="location_precision_threshold",
-        )
-        max_precision = 2 if precision_label.startswith("≤2") else 3
         show_buffer_circles = st.checkbox(
             "Show event buffer circles",
             value=False,
             help="Turn on to draw the selected radius around every event. Dense areas may look crowded.",
         )
 
-    exposure = load_annual_exposure(year, buffer_km, max_precision)
-    events = load_event_map_data(year, max_precision, buffer_km)
+    exposure = load_annual_exposure(year, buffer_km)
+    events = load_event_map_data(year, buffer_km)
 
     metrics = st.columns(3)
     metrics[0].metric(
@@ -190,12 +186,6 @@ def main() -> None:
     )
     metrics[1].metric("Fatal conflict events", f"{len(events):,}")
     metrics[2].metric("Unique exposed H3 cells", f"{exposure['cells']:,}")
-    st.caption(
-        "The annual estimate comes from Job 3 and counts each exposed H3 cell once, "
-        "even when event buffers overlap. Marker colors show population within each "
-        "individual event buffer, so marker values can overlap and are not summed "
-        "for the headline total."
-    )
 
     if events.empty:
         st.warning("No fatal conflict events with valid coordinates match these filters.")
@@ -254,11 +244,38 @@ def main() -> None:
         },
     )
     st.pydeck_chart(deck, width="stretch", height=680)
+    max_event_population = float(events["local_exposed_population"].max())
+    low_color = f"rgb{MARKER_COLOR_LOW}"
+    high_color = f"rgb{MARKER_COLOR_HIGH}"
+    st.markdown(
+        f"""
+        <div style="max-width: 520px; margin: 0.25rem 0 0.75rem;">
+          <div style="font-size: 0.9rem; margin-bottom: 0.35rem;">
+            Population within each event buffer (log-scaled)
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <span>0</span>
+            <div role="img" aria-label="Gradient from lower to higher population"
+                 style="height: 12px; flex: 1; border-radius: 6px;
+                        background: linear-gradient(90deg, {low_color}, {high_color});">
+            </div>
+            <span>{max_event_population:,.0f}</span>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     st.caption(
-        "Dot shade: estimated population within the selected radius of that event "
-        "(log-scaled). Buffer circles are optional and hidden by default. "
-        "Circles near the border may extend into neighboring countries; the annual "
-        "population estimate counts Myanmar cells only."
+        "Buffer circles are optional and hidden by default. Circles near the border "
+        "may extend into neighboring countries; the annual population estimate "
+        "counts Myanmar cells only."
+    )
+    st.caption(
+        "Location precision is fixed at ≤2 for all results. "
+        "The annual estimate counts each exposed H3 cell once, even when event "
+        "buffers overlap. Marker colors show population within each individual "
+        "event buffer, so marker values can overlap and are not summed for the "
+        "headline total."
     )
 
 
