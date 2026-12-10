@@ -131,6 +131,22 @@ set +a
 uv run streamlit run Dashboard/app.py
 ```
 
+For a standalone waterfall chart, select the event year used to define the fixed
+areas and a maximum location-precision threshold. For example, to use 2025 fatal
+events at 5 km and precision ≤3:
+
+```bash
+uv run python Dashboard/plot_fixed_area_population.py \
+  --area-year 2025 \
+  --max-geo-precision 3 \
+  --output fixed_area_population_2025_precision3.png
+```
+
+The script compares 2020-2025 WorldPop counts in the union of H3 cells selected
+by the chosen event year and saves a PNG chart and CSV summary locally. Defaults
+remain 2020 event locations and precision ≤2. It does not modify or add views
+to the interactive dashboard.
+
 The dashboard filters by year, buffer radius (1, 2, or 5 km), and location
 precision (default ≤2). Buffer circles are optional and hidden by default for a
 less cluttered overview. Event markers show population within each individual
